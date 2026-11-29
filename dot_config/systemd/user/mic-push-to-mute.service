@@ -5,7 +5,7 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/python3 -Bu %h/.config/hypr/mic-ptt/main.py
+ExecStart=%h/.config/hypr/mic-ptt/wrapper.sh
 Restart=on-failure
 RestartSec=2
 TimeoutStopSec=5

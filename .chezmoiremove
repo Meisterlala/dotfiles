@@ -1,0 +1,5 @@
+.config/hypr/mic-ptt/audio.py
+.config/hypr/mic-ptt/callstate.py
+.config/hypr/mic-ptt/inputs.py
+.config/hypr/mic-ptt/main.py
+.config/hypr/mic-ptt/state.py

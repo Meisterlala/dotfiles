@@ -1,0 +1,20 @@
+{{ if eq .chezmoi.os "linux" -}}
+#!/bin/sh
+set -eu
+{{- $dir := "dot_config/hypr/mic-ptt" }}
+{{- range glob (joinPath $.chezmoi.sourceDir $dir "*") }}
+{{- $name := base . }}
+{{- if or (hasSuffix ".go" $name) (hasSuffix ".h" $name) (hasSuffix ".c" $name) (has $name (list "go.mod" "release.wav" "executable_wrapper.sh")) }}
+# {{ $name }}: {{ include (joinPath $dir $name) | sha256sum }}
+{{- end }}
+{{- end }}
+# unit: {{ include "dot_config/systemd/user/mic-push-to-mute.service" | sha256sum }}
+
+systemctl --user show-environment >/dev/null 2>&1 || exit 0
+unit=mic-push-to-mute.service
+if systemctl --user is-active --quiet "$unit"; then
+    "$HOME/.config/hypr/mic-ptt/wrapper.sh" --build-only
+fi
+systemctl --user daemon-reload
+systemctl --user try-restart "$unit"
+{{ end -}}
