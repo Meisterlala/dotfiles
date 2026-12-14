@@ -1,5 +1,5 @@
--- Hyprland Lua config converted from hyprland.conf.
--- Docs referenced while converting:
+-- Hyprland Lua configuration.
+-- Configuration reference:
 -- https://wiki.hypr.land/Configuring/Start/
 -- https://wiki.hypr.land/Configuring/Basics/Monitors/
 -- https://wiki.hypr.land/Configuring/Basics/Variables/
@@ -56,7 +56,6 @@ local startup_commands = {
 	-- The controller's Steam XTEST listener needs the graphical environment.
 	-- Restart only after importing it: the service also starts before login.
 	"dbus-update-activation-environment --systemd DISPLAY XAUTHORITY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_MENU_PREFIX XDG_DATA_DIRS && systemctl --user restart mic-push-to-mute.service",
-	[[hyprctl plugin load "$HYPR_PLUGIN_DIR/lib/libhyprexpo.so"]],
 	"systemctl --user start hypridle.service",
 	-- "systemctl --user start waybar.service",
 	"systemctl --user start quickshell-main.service",
@@ -323,8 +322,6 @@ hl.bind(
 	hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),
 	{ locked = true, repeating = true }
 )
-hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%+"), { locked = true, repeating = true })
-hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%-"), { locked = true, repeating = true })
 hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true })
 hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
@@ -380,7 +377,7 @@ window_rule({
 -- Keep OBS rendering when hidden or on an inactive workspace.
 window_rule({ match = { class = "^(obs|com\\.obsproject\\.Studio)$" }, render_unfocused = true })
 
--- Converted from windowrules.conf, which was sourced by hyprland.conf.
+-- Application-specific window rules.
 window_rule({ match = { title = ".*- YouTube.*" }, opaque = true })
 window_rule({ match = { title = ".*- Twitch.*" }, opaque = true })
 window_rule({ match = { class = ".*cord" }, opaque = true })
