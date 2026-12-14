@@ -349,7 +349,12 @@ hl.workspace_rule({ workspace = "special:thunderbird", gaps_out = 64, gaps_in = 
 window_rule({ match = { class = "^(thunderbird|Thunderbird|org\\.mozilla\\.Thunderbird)$" }, workspace = "special:thunderbird silent" })
 window_rule({ match = { workspace = "special:thunderbird", float = false }, rounding = 12 })
 
-hl.workspace_rule({ workspace = "special:magic", gaps_out = 32, no_shadow = true, on_created_empty = terminal })
+hl.workspace_rule({ workspace = "special:magic", gaps_out = 32, no_shadow = true })
+hl.on("workspace.created", function(ws)
+	if ws.addressable_name == "special:magic" and ws.is_empty then
+		hl.exec_cmd(terminal, { workspace = ws.addressable_name .. " silent" })
+	end
+end)
 window_rule({ match = { workspace = "special:magic", float = false }, rounding = 12 })
 window_rule({
 	match = { class = "scrcpy" },
