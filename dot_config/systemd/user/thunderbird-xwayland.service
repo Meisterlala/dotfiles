@@ -1,5 +1,5 @@
 [Unit]
-Description=Persistent Thunderbird mail client under XWayland
+Description=Start Thunderbird under XWayland at graphical login
 Documentation=man:systemd.service(5)
 After=graphical-session-pre.target
 PartOf=graphical-session.target
@@ -7,10 +7,8 @@ PartOf=graphical-session.target
 [Service]
 Type=simple
 ExecStart=/home/misti/.local/bin/thunderbird-xwayland
-# Even an accidental normal quit should not stop background mail checks.
-# An explicit systemctl stop still stops the service.
-Restart=always
-RestartSec=3
+# Start at graphical login, but leave Thunderbird closed after it exits.
+Restart=no
 
 [Install]
 WantedBy=graphical-session.target
