@@ -2,7 +2,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-extern int target_capture(const char *binary, const char *pid);
+extern int target_capture(const char *binary, const char *pid, const char *app,
+                          const char *node, const char *media);
 
 static void track(pulse_audio *a, pa_operation *op) {
     if (op) {
@@ -31,7 +32,10 @@ static void source_info(pa_context *ctx, const pa_source_output_info *info, int 
     }
     if (!info || !info->proplist || !target_capture(
             pa_proplist_gets(info->proplist, PA_PROP_APPLICATION_PROCESS_BINARY),
-            pa_proplist_gets(info->proplist, PA_PROP_APPLICATION_PROCESS_ID))) return;
+            pa_proplist_gets(info->proplist, PA_PROP_APPLICATION_PROCESS_ID),
+            pa_proplist_gets(info->proplist, PA_PROP_APPLICATION_NAME),
+            pa_proplist_gets(info->proplist, "node.name"),
+            pa_proplist_gets(info->proplist, PA_PROP_MEDIA_NAME))) return;
     if (!a->control) {
         fprintf(stderr, "Found target capture stream %u (muted=%s)\n", info->index, info->mute ? "yes" : "no");
     } else if (!!info->mute != a->muted) {

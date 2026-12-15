@@ -29,7 +29,12 @@ type pulseAudio struct {
 	cueReady bool
 }
 
-func isTargetCapture(binary, pid string) bool {
+func isTargetCapture(binary, pid, app, node, media string) bool {
+	// Phoenix's native PipeWire capture node has no process metadata on
+	// the PulseAudio source output. Match its full observed identity.
+	if app == "Discord" && node == "discord-capture" && media == "Discord capture" {
+		return true
+	}
 	if binary == "electron" && pid != "" && strings.Trim(pid, "0123456789") == "" {
 		args, _ := os.ReadFile(filepath.Join("/proc", pid, "cmdline"))
 		for _, arg := range strings.Split(string(args), "\x00") {
@@ -43,8 +48,8 @@ func isTargetCapture(binary, pid string) bool {
 }
 
 //export target_capture
-func target_capture(binary, pid *C.char) C.int {
-	if isTargetCapture(C.GoString(binary), C.GoString(pid)) {
+func target_capture(binary, pid, app, node, media *C.char) C.int {
+	if isTargetCapture(C.GoString(binary), C.GoString(pid), C.GoString(app), C.GoString(node), C.GoString(media)) {
 		return 1
 	}
 	return 0

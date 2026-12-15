@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -18,8 +19,9 @@ import (
 var voiceLine = regexp.MustCompile(`\[RTCConnection\([^,\n]+, default\)\] (?:RTC connection state: \S+ => (\S+)|Destroy RTCConnection)`)
 
 type discordProcess struct {
-	pid   string
-	ticks int64
+	pid     string
+	ticks   int64
+	phoenix bool
 }
 
 func processIdentity(pid string) discordProcess {
@@ -36,11 +38,12 @@ func processIdentity(pid string) discordProcess {
 	if err != nil {
 		return discordProcess{}
 	}
-	return discordProcess{pid, ticks}
+	return discordProcess{pid: pid, ticks: ticks}
 }
 
 func findDiscord() discordProcess {
 	entries, _ := os.ReadDir("/proc")
+	var legacy discordProcess
 	for _, entry := range entries {
 		pid := entry.Name()
 		if !entry.IsDir() || strings.Trim(pid, "0123456789") != "" {
@@ -52,44 +55,51 @@ func findDiscord() discordProcess {
 		}
 		dir := filepath.Join("/proc", pid)
 		comm, _ := os.ReadFile(filepath.Join(dir, "comm"))
-		if string(comm) != "Discord\n" {
+		name := strings.TrimSuffix(string(comm), "\n")
+		if name != "Discord" && name != "discord-phoenix" {
 			continue
 		}
 		exe, _ := os.Readlink(filepath.Join(dir, "exe"))
-		if strings.TrimSuffix(filepath.Base(exe), " (deleted)") != "Discord" {
+		if strings.TrimSuffix(filepath.Base(exe), " (deleted)") != name {
 			continue
 		}
 		args, err := os.ReadFile(filepath.Join(dir, "cmdline"))
-		if err == nil && !bytes.Contains(args, []byte("--type=")) {
-			if proc := processIdentity(pid); proc.pid != "" {
+		if err != nil || len(args) == 0 || bytes.Contains(args, []byte("\x00--type=")) {
+			continue
+		}
+		if proc := processIdentity(pid); proc.pid != "" {
+			if name == "discord-phoenix" {
+				proc.phoenix = true
 				return proc
 			}
+			legacy = proc
 		}
 	}
-	return discordProcess{}
+	return legacy
 }
 
-func processStart(proc discordProcess) string {
+func processStart(proc discordProcess) time.Time {
 	stat, _ := os.ReadFile("/proc/stat")
 	hz := clockTicks()
 	if hz <= 0 {
-		return ""
+		return time.Time{}
 	}
 	for _, line := range strings.Split(string(stat), "\n") {
 		if value, ok := strings.CutPrefix(line, "btime "); ok {
 			if boot, err := strconv.ParseInt(value, 10, 64); err == nil {
-				return time.Unix(boot+proc.ticks/hz, 0).Local().Format("2006-01-02 15:04:05")
+				return time.Unix(boot+proc.ticks/hz, 0)
 			}
 		}
 	}
-	return ""
+	return time.Time{}
 }
 
 type callState struct {
-	proc      discordProcess
-	since     string
-	file      *os.File
-	connected bool
+	proc        discordProcess
+	since       time.Time
+	legacySince string
+	file        *os.File
+	connected   bool
 }
 
 func (s *callState) close() {
@@ -98,6 +108,28 @@ func (s *callState) close() {
 		s.file = nil
 	}
 	s.connected = false
+}
+
+func (s *callState) readPhoenixLine(line string) {
+	var event struct {
+		Time    time.Time `json:"timestamp"`
+		Target  string    `json:"target"`
+		Message string    `json:"message"`
+		Fields  struct {
+			Context string `json:"context"`
+			State   string `json:"state"`
+		} `json:"fields"`
+	}
+	if json.Unmarshal([]byte(line), &event) != nil || event.Time.IsZero() || event.Time.Before(s.since) ||
+		event.Target != "libdiscord::ops::voice" || event.Fields.Context != "default" {
+		return
+	}
+	switch event.Message {
+	case "voice: call state":
+		s.connected = event.Fields.State == "connected"
+	case "voice: call ended":
+		s.connected = false
+	}
 }
 
 func (s *callState) readEvents(file *os.File) error {
@@ -114,7 +146,11 @@ func (s *callState) readEvents(file *os.File) error {
 		if err != nil {
 			return err
 		}
-		if len(line) < 20 || line[0] != '[' || line[1:20] < s.since {
+		if s.proc.phoenix {
+			s.readPhoenixLine(line)
+			continue
+		}
+		if len(line) < 20 || line[0] != '[' || line[1:20] < s.legacySince {
 			continue
 		}
 		if strings.Contains(line, "[BUILD INFO]") || strings.Contains(line, "splashScreenPreload: signalReady") {
@@ -127,34 +163,41 @@ func (s *callState) readEvents(file *os.File) error {
 }
 
 func (s *callState) inCall() bool {
-	home, err := os.UserHomeDir()
+	config, err := os.UserConfigDir()
 	if err != nil {
 		return false
 	}
-	dir := filepath.Join(home, ".config", "discord", "logs")
 	proc := s.proc
-	if proc.pid == "" || processIdentity(proc.pid) != proc {
+	if proc.pid == "" || processIdentity(proc.pid).ticks != proc.ticks {
 		proc = findDiscord()
 	}
 	if proc != s.proc {
 		s.close()
 		s.proc = proc
-		s.since = ""
+		s.since = time.Time{}
 	}
 	if proc.pid == "" {
 		return false
 	}
-	if s.since == "" {
+	root := filepath.Join(config, "discord")
+	path := filepath.Join(root, "logs", "renderer_js.log")
+	if proc.phoenix {
+		path = filepath.Join(root, "phoenix", "logs", "discord-desktop.log")
+	}
+	if s.since.IsZero() {
 		s.since = processStart(proc)
-		if s.since == "" {
+		if s.since.IsZero() {
 			return false
 		}
-		if old, err := os.Open(filepath.Join(dir, "renderer_js.old.log")); err == nil {
-			_ = s.readEvents(old)
-			old.Close()
+		if !proc.phoenix {
+			s.legacySince = s.since.Local().Format("2006-01-02 15:04:05")
+			if old, err := os.Open(filepath.Join(root, "logs", "renderer_js.old.log")); err == nil {
+				_ = s.readEvents(old)
+				old.Close()
+			}
 		}
 	}
-	if err := s.follow(filepath.Join(dir, "renderer_js.log")); err != nil {
+	if err := s.follow(path); err != nil {
 		s.close()
 	}
 	return s.connected

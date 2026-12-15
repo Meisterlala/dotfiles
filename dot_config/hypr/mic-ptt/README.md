@@ -9,8 +9,11 @@ installed automatically. On Arch the build uses `go`, `gcc`, `pkgconf`,
 
 - Glove80 F14, Steam controller R5, and controller/XTEST Insert are aggregated
   as one hold. Unrelated keyboards are not eligible. XTEST requires XWayland/X11.
-- Only Discord and `yurios-desktop-shell` capture streams are muted. A deliberate
-  release plays the cue only if Discord's RTC log indicates a voice call.
+- Only Discord (Phoenix or legacy Electron) and `yurios-desktop-shell` capture
+  streams are muted. A deliberate release plays the cue only if the active
+  Discord client's log indicates a connected voice call, not just a screen share.
+  Phoenix uses `discord/phoenix/logs/discord-desktop.log`; legacy Discord uses
+  `discord/logs/renderer_js.log` under `${XDG_CONFIG_HOME:-$HOME/.config}`.
   The cue is uploaded once so the audio server can play it without the daemon
   continually feeding a playback stream.
 - `./wrapper.sh --check` checks PulseAudio and reports Discord call state without
