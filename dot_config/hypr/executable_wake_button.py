@@ -5,7 +5,6 @@ import logging
 import os
 import shlex
 import signal
-import subprocess
 import time
 from contextlib import ExitStack
 from pathlib import Path
@@ -29,7 +28,7 @@ try:
 except ModuleNotFoundError as error:
     if error.name != 'evdev':
         raise
-    logging.error('Missing python-evdev: cannot capture the power button. Leaving displays on.')
+    logging.error('Missing python-evdev: cannot capture the power button.')
     raise SystemExit(1) from None
 
 
@@ -72,28 +71,17 @@ def send_wake(wake: UInput) -> None:
         wake.syn()
 
 
-def set_displays(state: str) -> None:
-    command = f'hl.dsp.dpms({{ state = "{state}" }})'
-    logging.info('Setting DPMS %s', state)
-    result = subprocess.run(['hyprctl', 'dispatch', command], check=state == 'off')
-    if result.returncode:
-        logging.error('Failed to restore displays (hyprctl exit %d)', result.returncode)
-
-
 def main() -> None:
     with ExitStack() as resources:
         buttons = grab_power_buttons(resources)
         wake = resources.enter_context(UInput({EV_KEY: [KEY_WAKEUP]}, name='Hypridle Wake'))
 
         try:
-            set_displays('off')
-            wait_for_press(buttons)
-            send_wake(wake)
-            # Hypridle normally stops us immediately. Fall back if it doesn't.
-            time.sleep(2)
-            logging.warning('No stop request within 2s of wake; restoring displays directly')
+            # Keep the virtual device alive until Hypridle acknowledges wake by stopping us.
+            while True:
+                wait_for_press(buttons)
+                send_wake(wake)
         finally:
-            set_displays('on')
             # Keep the wake press away from logind until the button is released.
             while any(button.active_keys() for button in buttons):
                 time.sleep(0.01)
