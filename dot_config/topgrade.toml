@@ -27,13 +27,28 @@ sudo_loop = true
 # sudo_command = "sudo"
 
 # Disable specific steps - same options as the command line flag
-# disable = ["system", "emacs"]
+disable = [
+    "containers",
+    "vscode",
+    "elan",
+    "helm",
+    "claude_code",
+    "claude_code_plugins",
+    "github_cli_extensions",
+    "github_cli_skills",
+    "git_repos",
+    "lensfun",
+    "ollama",
+    "android_studio",
+    "powershell",
+    "hermes_agent",
+]
 
 # Run these steps before all others
 first = ["chezmoi"]
 
 # Run these steps after all others
-# last = ["system"]
+last = ["system"]
 
 # Ignore failures for these steps
 # ignore_failures = ["powershell"]
@@ -79,7 +94,7 @@ first = ["chezmoi"]
 # tmux_session_mode = "attach_if_not_in_session"
 
 # Cleanup temporary or old files (default: false)
-cleanup = true
+cleanup = false
 
 # Send a notification for every step (default: false)
 # notify_each_step = false

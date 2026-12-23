@@ -42,6 +42,8 @@ hl.monitor({
 hl.config({
 	quirks = {
 		prefer_hdr = 2,
+		-- Avoid fullscreen black screens on the native Wayland scanout path.
+		skip_non_kms_dmabuf_formats = true,
 	},
 })
 

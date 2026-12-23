@@ -91,3 +91,8 @@ set -g ct_mantle 292c3c
 set -g ct_crust 232634
 
 fish_config theme choose catppuccin-frappe
+
+# Load local Python argparse completion after the other keybindings.
+if status is-interactive; and test (uname -s) = Linux; and test -x /usr/bin/python3
+    source "$__fish_config_dir/pyfish/pyfish.fish"; and pyfish_enable
+end

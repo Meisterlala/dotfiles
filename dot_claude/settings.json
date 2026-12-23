@@ -268,7 +268,7 @@
   "model": "opus",
   "attribution": {
     "commit": "",
-    "pr": "\ud83e\udd16 Clanker Claude generiert"
+    "pr": "🤖 Clanker Claude generiert"
   },
   "hooks": {
     "PreToolUse": [
