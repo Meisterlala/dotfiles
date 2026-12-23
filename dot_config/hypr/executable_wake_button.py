@@ -81,6 +81,12 @@ def main() -> None:
             while True:
                 wait_for_press(buttons)
                 send_wake(wake)
+        except SystemExit:
+            # Hypridle can resume before the monitors light up. Keep both grabs
+            # without forwarding any more presses while the displays wake.
+            logging.info('Keeping power-button capture for 10 seconds after resume')
+            time.sleep(10)
+            raise
         finally:
             # Keep the wake press away from logind until the button is released.
             while any(button.active_keys() for button in buttons):
