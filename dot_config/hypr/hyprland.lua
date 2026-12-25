@@ -409,3 +409,5 @@ window_rule({ match = { class = "fluffychat" }, no_screen_share = true })
 window_rule({ match = { class = "org.telegram.desktop" }, no_screen_share = true })
 window_rule({ match = { class = "com.gabm.satty" }, float = true })
 window_rule({ match = { class = "Emulator" }, float = true })
+-- DaVinci Resolve splash screen: no border/rounding/blur. Main window keeps its border.
+window_rule({ match = { class = "^resolve$", title = "^resolve$" }, border_size = 0, rounding = 0, no_blur = true })
