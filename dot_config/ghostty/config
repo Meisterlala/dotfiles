@@ -27,6 +27,9 @@ window-decoration = none
 
 
 # Performance
+# epoll instead of io_uring: avoids phantom iowait / IO PSI from idle
+# io_cqring_wait threads (ghostty discussion #3224)
+async-backend = epoll
 scrollback-limit = 5000000
 quit-after-last-window-closed = false
 linux-cgroup = single-instance
