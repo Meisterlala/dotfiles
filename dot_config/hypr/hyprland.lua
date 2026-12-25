@@ -411,3 +411,5 @@ window_rule({ match = { class = "com.gabm.satty" }, float = true })
 window_rule({ match = { class = "Emulator" }, float = true })
 -- DaVinci Resolve splash screen: no border/rounding/blur. Main window keeps its border.
 window_rule({ match = { class = "^resolve$", title = "^resolve$" }, border_size = 0, rounding = 0, no_blur = true })
+-- DaVinci Resolve hover tooltip ("Clip Info" popup): no border/rounding/blur.
+window_rule({ match = { class = "^resolve$", title = "^Clip Info$" }, border_size = 0, rounding = 0, no_blur = true })
