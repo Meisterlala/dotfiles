@@ -1,40 +1,87 @@
 #!/usr/bin/python3
-import json
-import subprocess
 import sys
+from contextlib import ExitStack
 from pathlib import Path
 
 sys.path.insert(0, str(Path.home() / 'source/MySuperWhisper'))
 from remote_control import hold_key
 
 
-def set_mute(index, muted):
-    try:
-        subprocess.run(['pactl', 'set-sink-input-mute', str(index), str(int(muted))],
-                       check=True, timeout=1)
-        return True
-    except (OSError, subprocess.SubprocessError) as exc:
-        print(f'Discord playback {index}: {exc}', file=sys.stderr)
-        return False
+def is_unmuted(node):
+    # Only change streams with an explicitly readable, false mute flag.
+    flags = []
+
+    def inspect(prop, *_):
+        _, key, value = prop.get_property()
+        if key == 'mute':
+            flags.append(value.get_boolean())
+
+    params = node.enum_params_sync('Props')
+    if params:
+        _, props = params.next()
+        props.new_iterator().foreach(inspect)
+    return (True, False) in flags
+
+
+def mute_discord(cleanup):
+    import gi
+    gi.require_version('Wp', '0.5')
+    from gi.repository import GLib, Wp
+
+    Wp.init(Wp.InitFlags.PIPEWIRE | Wp.InitFlags.SPA_TYPES)
+    core = Wp.Core.new()
+    manager = Wp.ObjectManager.new()
+    interest = Wp.ObjectInterest.new_type(Wp.Node)
+    interest.add_constraint(Wp.ConstraintType.PW_GLOBAL_PROPERTY, 'node.name',
+                            Wp.ConstraintVerb.EQUALS, GLib.Variant('s', 'discord-playback'))
+    manager.add_interest_full(interest)
+    manager.request_object_features(Wp.Node, Wp.OBJECT_FEATURES_ALL)
+
+    loop = GLib.MainLoop()
+
+    def wait():
+        # Never let an unresponsive audio server block dictation indefinitely.
+        timeout = GLib.timeout_source_new(500)
+        timeout.set_callback(lambda *_: loop.quit())
+        timeout.attach(None)
+        try:
+            loop.run()
+        finally:
+            timeout.destroy()
+
+    def flush():
+        if core.sync(None, lambda *_: loop.quit()):
+            wait()
+
+    def set_mute(node, muted):
+        props = Wp.SpaPodBuilder.new_object('Spa:Pod:Object:Param:Props', 'Props')
+        props.add_property('mute')
+        props.add_boolean(muted)
+        return node.set_param('Props', 0, props.end())
+
+    nodes = []
+    manager.connect('object-added', lambda _, node: nodes.append(node))
+    manager.connect('installed', lambda *_: loop.quit())
+    core.install_object_manager(manager)
+    if not core.connect():
+        return
+    cleanup.callback(core.disconnect)
+    wait()
+    if nodes:
+        cleanup.callback(flush)
+        for node in list(nodes):
+            if is_unmuted(node) and set_mute(node, True):
+                cleanup.callback(set_mute, node, False)
+        flush()
 
 
 def main():
-    muted = []
-    try:
+    with ExitStack() as cleanup:
         try:
-            streams = json.loads(subprocess.check_output(
-                ['pactl', '-f', 'json', 'list', 'sink-inputs'], timeout=1))
-        except (OSError, subprocess.SubprocessError, ValueError) as exc:
-            print(f'Cannot check Discord playback: {exc}', file=sys.stderr)
-            streams = []
-        for stream in streams:
-            if stream['properties'].get('application.name') == 'Discord' and not stream['mute']:
-                if set_mute(stream['index'], True):
-                    muted.append(stream['index'])
+            mute_discord(cleanup)
+        except Exception as exc:
+            print(f'Discord mute unavailable: {exc}', file=sys.stderr)
         hold_key()
-    finally:
-        for index in muted:
-            set_mute(index, False)
 
 
 if __name__ == '__main__':
